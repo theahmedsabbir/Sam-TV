@@ -10,9 +10,14 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,9 +26,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.Image
+import com.samtv.app.R
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
@@ -49,6 +63,8 @@ fun MovieGridScreen(
 ) {
     var state by remember(yearUrl) { mutableStateOf<UiState<List<MovieItem>>>(UiState.Loading) }
     var sort by remember(yearUrl) { mutableStateOf(MovieSort.NEWEST) }
+    var query by remember(yearUrl) { mutableStateOf("") }
+    var searchOpen by remember(yearUrl) { mutableStateOf(false) }
 
     LaunchedEffect(yearUrl) {
         state = UiState.Loading
@@ -88,12 +104,23 @@ fun MovieGridScreen(
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
-            SortChip(
-                sort = sort,
-                onClick = {
-                    sort = if (sort == MovieSort.NEWEST) MovieSort.NAME else MovieSort.NEWEST
-                },
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SearchBox(
+                    value = query,
+                    open = searchOpen,
+                    onOpen = { searchOpen = true },
+                    onValueChange = { query = it },
+                )
+                SortChip(
+                    sort = sort,
+                    onClick = {
+                        sort = if (sort == MovieSort.NEWEST) MovieSort.NAME else MovieSort.NEWEST
+                    },
+                )
+            }
         }
 
         when (val current = state) {
@@ -103,26 +130,107 @@ fun MovieGridScreen(
                 if (current.data.isEmpty()) {
                     ErrorBox("No movies found")
                 } else {
-                    val movies = remember(current.data, sort) {
-                        MediaRepository.sortedMovies(current.data, sort)
+                    val movies = remember(current.data, sort, query) {
+                        val sorted = MediaRepository.sortedMovies(current.data, sort)
+                        val q = query.trim()
+                        if (q.isEmpty()) {
+                            sorted
+                        } else {
+                            sorted.filter { it.title.contains(q, ignoreCase = true) }
+                        }
                     }
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(5),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                        contentPadding = PaddingValues(bottom = 32.dp),
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        items(movies, key = { it.folderUrl }) { movie ->
-                            MovieCard(
-                                movie = movie,
-                                onClick = { onMovieClick(movie) },
-                            )
+                    if (movies.isEmpty()) {
+                        ErrorBox("No match for \"$query\"")
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(5),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                            contentPadding = PaddingValues(bottom = 32.dp),
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            items(movies, key = { it.folderUrl }) { movie ->
+                                MovieCard(
+                                    movie = movie,
+                                    onClick = { onMovieClick(movie) },
+                                )
+                            }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun SearchBox(
+    value: String,
+    open: Boolean,
+    onOpen: () -> Unit,
+    onValueChange: (String) -> Unit,
+) {
+    val focusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(open) {
+        if (open) {
+            focusRequester.requestFocus()
+        }
+    }
+
+    if (!open) {
+        Surface(
+            onClick = onOpen,
+            colors = ClickableSurfaceDefaults.colors(
+                containerColor = MaterialTheme.colorScheme.surface,
+                focusedContainerColor = MaterialTheme.colorScheme.secondary,
+                pressedContainerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.85f),
+            ),
+            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_search),
+                contentDescription = "Search",
+                colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurface),
+                modifier = Modifier
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                    .size(22.dp),
+            )
+        }
+    } else {
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.secondary),
+            textStyle = TextStyle(
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 16.sp,
+            ),
+            modifier = Modifier
+                .width(220.dp)
+                .focusRequester(focusRequester),
+            decorationBox = { inner ->
+                Box(
+                    modifier = Modifier
+                        .background(
+                            color = MaterialTheme.colorScheme.surface,
+                            shape = RoundedCornerShape(10.dp),
+                        )
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                ) {
+                    if (value.isEmpty()) {
+                        Text(
+                            text = "Type…",
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                    inner()
+                }
+            },
+        )
     }
 }
 
@@ -138,6 +246,7 @@ private fun SortChip(
     }
     Surface(
         onClick = onClick,
+        modifier = Modifier.widthIn(min = 140.dp),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = MaterialTheme.colorScheme.surface,
             focusedContainerColor = MaterialTheme.colorScheme.secondary,

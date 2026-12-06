@@ -53,13 +53,17 @@ object DirectoryClient {
     }
 
     fun findVideoUrl(folderUrl: String): String? {
-        val videos = list(folderUrl).filter { entry ->
-            !entry.isDirectory && isVideoFile(entry.name)
-        }
+        val videos = listVideoFiles(folderUrl)
         return videos.firstOrNull { entry ->
             val name = entry.name.lowercase()
             !name.contains("sample") && !name.contains("trailer")
         }?.url ?: videos.firstOrNull()?.url
+    }
+
+    fun listVideoFiles(folderUrl: String): List<DirEntry> {
+        return list(folderUrl)
+            .filter { entry -> !entry.isDirectory && isVideoFile(entry.name) }
+            .sortedBy { it.name.lowercase() }
     }
 
     private fun listViaH5ai(pageUrl: String): List<DirEntry> {

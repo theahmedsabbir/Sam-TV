@@ -14,7 +14,10 @@ object ExternalPlayer {
         val videoUrl = withContext(Dispatchers.IO) {
             MediaRepository.videoUrl(folderUrl)
         }
+        playUrl(context, videoUrl, title)
+    }
 
+    fun playUrl(context: Context, videoUrl: String?, title: String = "") {
         if (videoUrl.isNullOrBlank()) {
             Toast.makeText(context, "No video file found", Toast.LENGTH_SHORT).show()
             return

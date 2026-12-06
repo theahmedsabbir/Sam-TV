@@ -15,22 +15,35 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.samtv.app.data.MediaRepository
 import com.samtv.app.playback.ExternalPlayer
 import com.samtv.app.ui.home.HomeScreen
 import com.samtv.app.ui.movie.MovieGridScreen
+import com.samtv.app.ui.series.EpisodeScreen
+import com.samtv.app.ui.series.SeasonScreen
 import com.samtv.app.ui.year.YearScreen
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private object Routes {
     const val HOME = "home"
     const val YEAR = "year/{title}/{serverId}/{path}"
     const val MOVIES = "movies/{title}/{url}"
+    const val SEASONS = "seasons/{title}/{url}"
+    const val EPISODES = "episodes/{title}/{url}"
 
     fun year(title: String, serverId: String, path: String): String =
         "year/${Uri.encode(title)}/${Uri.encode(serverId)}/${Uri.encode(path)}"
 
     fun movies(title: String, url: String): String =
         "movies/${Uri.encode(title)}/${Uri.encode(url)}"
+
+    fun seasons(title: String, url: String): String =
+        "seasons/${Uri.encode(title)}/${Uri.encode(url)}"
+
+    fun episodes(title: String, url: String): String =
+        "episodes/${Uri.encode(title)}/${Uri.encode(url)}"
 }
 
 @Composable
@@ -98,16 +111,65 @@ fun SamNavHost(modifier: Modifier = Modifier) {
                     opening = true
                     scope.launch {
                         try {
-                            Toast.makeText(context, "Opening…", Toast.LENGTH_SHORT).show()
-                            ExternalPlayer.playFolder(
-                                context = context,
-                                folderUrl = movie.folderUrl,
-                                title = movie.title,
-                            )
+                            val isSeries = withContext(Dispatchers.IO) {
+                                MediaRepository.isTvSeriesFolder(movie.folderUrl)
+                            }
+                            if (isSeries) {
+                                navController.navigate(
+                                    Routes.seasons(movie.title, movie.folderUrl),
+                                )
+                            } else {
+                                Toast.makeText(context, "Opening…", Toast.LENGTH_SHORT).show()
+                                ExternalPlayer.playFolder(
+                                    context = context,
+                                    folderUrl = movie.folderUrl,
+                                    title = movie.title,
+                                )
+                            }
                         } finally {
                             opening = false
                         }
                     }
+                },
+            )
+        }
+
+        composable(
+            route = Routes.SEASONS,
+            arguments = listOf(
+                navArgument("title") { type = NavType.StringType },
+                navArgument("url") { type = NavType.StringType },
+            ),
+        ) { entry ->
+            val title = Uri.decode(entry.arguments?.getString("title").orEmpty())
+            val url = Uri.decode(entry.arguments?.getString("url").orEmpty())
+            SeasonScreen(
+                seriesTitle = title,
+                seriesUrl = url,
+                onSeasonClick = { season ->
+                    navController.navigate(Routes.episodes(season.name, season.url))
+                },
+            )
+        }
+
+        composable(
+            route = Routes.EPISODES,
+            arguments = listOf(
+                navArgument("title") { type = NavType.StringType },
+                navArgument("url") { type = NavType.StringType },
+            ),
+        ) { entry ->
+            val title = Uri.decode(entry.arguments?.getString("title").orEmpty())
+            val url = Uri.decode(entry.arguments?.getString("url").orEmpty())
+            EpisodeScreen(
+                seasonTitle = title,
+                seasonUrl = url,
+                onEpisodeClick = { episode ->
+                    ExternalPlayer.playUrl(
+                        context = context,
+                        videoUrl = episode.url,
+                        title = episode.name,
+                    )
                 },
             )
         }

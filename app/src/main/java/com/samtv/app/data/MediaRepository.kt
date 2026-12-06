@@ -81,6 +81,44 @@ object MediaRepository {
         return cached.takeIf { it.isNotEmpty() }
     }
 
+    /** Only under TV-WEB-Series: series folder has Season* dirs, no direct video. */
+    fun isTvSeriesFolder(folderUrl: String): Boolean {
+        if (!folderUrl.contains("TV-WEB-Series", ignoreCase = true)) return false
+        val entries = runCatching { DirectoryClient.list(folderUrl) }.getOrElse { return false }
+        val hasSeason = entries.any { it.isDirectory && it.name.contains("season", ignoreCase = true) }
+        val hasVideo = entries.any { !it.isDirectory && looksLikeVideoName(it.name) }
+        return hasSeason && !hasVideo
+    }
+
+    fun listSeasons(seriesUrl: String): List<DirEntry> {
+        return DirectoryClient.list(seriesUrl)
+            .filter { it.isDirectory }
+            .sortedWith(
+                compareBy<DirEntry> { seasonSortKey(it.name) }
+                    .thenBy { it.name.lowercase() },
+            )
+    }
+
+    fun listEpisodes(seasonUrl: String): List<DirEntry> {
+        return DirectoryClient.listVideoFiles(seasonUrl)
+    }
+
+    private fun looksLikeVideoName(name: String): Boolean {
+        val lower = name.lowercase()
+        return lower.endsWith(".mkv") ||
+            lower.endsWith(".mp4") ||
+            lower.endsWith(".avi") ||
+            lower.endsWith(".m4v") ||
+            lower.endsWith(".mov") ||
+            lower.endsWith(".webm") ||
+            lower.endsWith(".ts") ||
+            lower.endsWith(".m2ts")
+    }
+
+    private fun seasonSortKey(name: String): Int {
+        return Regex("""(\d+)""").find(name)?.groupValues?.get(1)?.toIntOrNull() ?: Int.MAX_VALUE
+    }
+
     private fun yearSortKey(name: String): Int {
         val match = Regex("""\((\d{4})""").find(name)
         return match?.groupValues?.get(1)?.toIntOrNull() ?: -1

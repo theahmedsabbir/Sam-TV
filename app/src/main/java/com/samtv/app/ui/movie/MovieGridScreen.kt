@@ -38,18 +38,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Image
 import com.samtv.app.R
-import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import com.samtv.app.data.MediaRepository
 import com.samtv.app.data.MovieItem
 import com.samtv.app.data.MovieSort
+import com.samtv.app.ui.common.AdaptiveClickable
 import com.samtv.app.ui.common.ErrorBox
 import com.samtv.app.ui.common.LoadingBox
 import com.samtv.app.ui.common.UiState
+import com.samtv.app.ui.common.rememberDeviceLayout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -61,6 +61,7 @@ fun MovieGridScreen(
     onMovieClick: (MovieItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val layout = rememberDeviceLayout()
     var state by remember(yearUrl) { mutableStateOf<UiState<List<MovieItem>>>(UiState.Loading) }
     var sort by remember(yearUrl) { mutableStateOf(MovieSort.NEWEST) }
     var query by remember(yearUrl) { mutableStateOf("") }
@@ -80,7 +81,7 @@ fun MovieGridScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 48.dp, vertical = 28.dp),
+            .padding(horizontal = layout.screenPaddingH, vertical = layout.screenPaddingV),
     ) {
         Row(
             modifier = Modifier
@@ -143,7 +144,7 @@ fun MovieGridScreen(
                         ErrorBox("No match for \"$query\"")
                     } else {
                         LazyVerticalGrid(
-                            columns = GridCells.Fixed(5),
+                            columns = GridCells.Fixed(layout.movieGridColumns),
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                             contentPadding = PaddingValues(bottom = 32.dp),
@@ -180,14 +181,9 @@ private fun SearchBox(
     }
 
     if (!open) {
-        Surface(
+        AdaptiveClickable(
             onClick = onOpen,
-            colors = ClickableSurfaceDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.surface,
-                focusedContainerColor = MaterialTheme.colorScheme.secondary,
-                pressedContainerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.85f),
-            ),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+            focusedScale = 1.05f,
         ) {
             Image(
                 painter = painterResource(R.drawable.ic_search),
@@ -244,15 +240,10 @@ private fun SortChip(
         MovieSort.NEWEST -> "Sort: Newest"
         MovieSort.NAME -> "Sort: Name"
     }
-    Surface(
+    AdaptiveClickable(
         onClick = onClick,
         modifier = Modifier.widthIn(min = 140.dp),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surface,
-            focusedContainerColor = MaterialTheme.colorScheme.secondary,
-            pressedContainerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.85f),
-        ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+        focusedScale = 1.05f,
     ) {
         Text(
             text = label,
@@ -277,15 +268,11 @@ private fun MovieCard(
         }
     }
 
-    Surface(
+    AdaptiveClickable(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surface,
-            focusedContainerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f),
-            pressedContainerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f),
-        ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
+        focusedContainerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f),
+        focusedScale = 1.06f,
     ) {
         Column {
             Box(
